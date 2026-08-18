@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>¡Estudio! - 笔记草稿本</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<style>
+/* ============ 全局卡通风格 ============ */
+@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Patrick+Hand&display=swap');
+ 
+* { font-family: 'Fredoka', 'Patrick Hand', system-ui, sans-serif; }
+ 
+/* 粗黑色描边 + 实心偏移阴影 */
+.cartoon-border {
+border: 3px solid #111;
+box-shadow: 4px 4px 0 #111;
+border-radius: 14px;
+transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.cartoon-border:hover {
+transform: translate(-2px, -2px);
+box-shadow: 6px 6px 0 #111;
+}
+.cartoon-border:active {
+transform: translate(2px, 2px);
+box-shadow: 1px 1px 0 #111;
+}
+ 
+.cartoon-btn {
+border: 3px solid #111;
+box-shadow: 4px 4px 0 #111;
+border-radius: 14px;
+transition: transform 0.1s ease, box-shadow 0.1s ease;
+cursor: pointer;
+font-weight: 600;
+}
+.cartoon-btn:hover {
+transform: translate(-2px, -2px);
+box-shadow: 6px 6px 0 #111;
+}
+.cartoon-btn:active {
+transform: translate(2px, 2px);
+box-shadow: 1px 1px 0 #111;
+}
+ 
+/* 便签配色 */
+.note-pink    { background: #FFD1DC; }
+.note-yellow  { background: #FFF59D; }
+.note-coral   { background: #FF8A80; }
+.note-orange  { background: #FFCC80; }
+.note-cyan    { background: #80DEEA; }
+.note-lime    { background: #C5E1A5; }
+.note-purple  { background: #CE93D8; }
+.note-blue    { background: #90CAF9; }
+ 
+/* 标签配色 */
+.tag-green  { background: #A5D6A7; color: #1B5E20; }
+.tag-pink   { background: #F48FB1; color: #880E4F; }
+.tag-yellow { background: #FFF176; color: #F57F17; }
+.tag-purple { background: #CE93D8; color: #4A148C; }
+.tag-blue   { background: #81D4FA; color: #01579B; }
+.tag-orange { background: #FFAB91; color: #BF360C; }
+ 
+/* 背景配色 */
+.bg-home     { background: #D4C5E8; }
+.bg-folder   { background: #E8EAF0; }
+.bg-empty    { background: #C17B6E; }
+ 
+/* 笔记卡片拖拽样式 */
+.note-card {
+position: relative;
+user-select: none;
+}
+.note-card .editable {
+user-select: text;
+}
+.note-card.dragging {
+opacity: 0.4;
+transform: rotate(-2deg) scale(0.98);
+}
+ 
+/* 文件夹拖拽悬停高亮 */
+.folder-card.drag-over {
+background: #FFEB3B !important;
+transform: translate(-2px, -2px) scale(1.03);
+box-shadow: 6px 6px 0 #111;
+}
+ 
+/* 笔记卡片拖拽时作为文件夹目标 */
+.note-dropzone.drag-over {
+outline: 4px dashed #E91E63;
+outline-offset: -4px;
+}
+ 
+/* 标签样式 */
+.tag-chip {
+border: 2px solid #111;
+border-radius: 20px;
+padding: 2px 10px;
+font-size: 0.75rem;
+font-weight: 600;
+display: inline-flex;
+align-items: center;
+gap: 4px;
+cursor: default;
+}
+.tag-chip .remove-tag {
+cursor: pointer;
+font-size: 0.7rem;
+opacity: 0.7;
+}
+.tag-chip .remove-tag:hover { opacity: 1; color: #D32F2F; }
+ 
+/* 可编辑区域占位符 */
+.editable {
+cursor: text;
+border-radius: 6px;
+transition: background-color 0.15s ease;
+}
+.editable:hover {
+background-color: rgba(255,255,255,0.3);
+}
+.editable:empty::before {
+content: attr(data-placeholder);
+color: #666;
+pointer-events: none;
+font-weight: 400;
+}
+.editable:focus {
+outline: none;
+background-color: rgba(255,255,255,0.5);
+}
+ 
+/* 笔记卡片的标题加粗 */
+.note-card .editable[data-placeholder="TITLE"] {
+font-weight: 700;
+font-size: 1.1rem;
+}
+ 
+/* 笔记卡片内容区 */
+.note-card .editable[data-placeholder="Start writing your thoughts here..."] {
+min-height: 80px;
+line-height: 1.5;
+}
+ 
+/* 拖拽手柄（三点图标） */
+.drag-handle {
+cursor: grab;
+opacity: 0.5;
+font-size: 1rem;
+}
+.drag-handle:hover { opacity: 1; }
+.drag-handle:active { cursor: grabbing; }
+ 
+/* 自定义滚动条 */
+::-webkit-scrollbar { width: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+background: #999;
+border-radius: 4px;
+border: 2px solid transparent;
+background-clip: padding-box;
+}
+ 
+/* 空文件夹动画 */
+@keyframes bounce-in {
+0% { transform: scale(0.5); opacity: 0; }
+60% { transform: scale(1.05); }
+100% { transform: scale(1); opacity: 1; }
+}
+.animate-bounce-in {
+animation: bounce-in 0.5s ease-out;
+}
+ 
+/* 笔记卡片进场动画 */
+@keyframes slide-up {
+from { transform: translateY(20px); opacity: 0; }
+to { transform: translateY(0); opacity: 1; }
+}
+.animate-slide-up {
+animation: slide-up 0.3s ease-out;
+}
+ 
+/* 视图切换过渡 */
+.view-container {
+display: none;
+animation: slide-up 0.3s ease-out;
+}
+.view-container.active {
+display: block;
+}
+</style>
+</head>
+<body class="min-h-screen">
+ 
+<!-- ============ 顶部导航栏 ============ -->
+<header class="sticky top-0 z-50 bg-white border-b-[3px] border-black px-5 py-3 flex items-center justify-between" style="box-shadow: 0 4px 0 #111;">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 bg-pink-500 cartoon-border flex items-center justify-center" style="border-width:2px;">
+<i class="fa-solid fa-pen-nib text-white"></i>
+</div>
+<h1 class="text-2xl font-bold tracking-tight">¡Estudio!</h1>
+</div>
+<p class="text-sm text-gray-500 italic hidden sm:block">临时草稿本 · 刷新即清空</p>
+</header>
+ 
+<!-- ============ 视图1：首页 ============ -->
+<main id="view-home" class="view-container active min-h-[calc(100vh-64px)] bg-home">
+<div class="flex flex-col lg:flex-row h-full">
+ 
+<!-- 左侧操作按钮 + 主笔记区 -->
+<div class="flex-1 p-6 lg:p-10 relative">
+<!-- 左上 新建笔记按钮 -->
+<button id="btn-add-note-home" class="cartoon-btn bg-pink-500 text-white px-6 py-3 text-lg mb-6">
+<i class="fa-solid fa-plus mr-2"></i>New Note
+</button>
+ 
+<!-- 中央笔记展示区 -->
+<div id="home-notes-area" class="flex flex-wrap gap-6 justify-center items-start min-h-[300px]">
+<!-- 笔记卡片动态生成 -->
+</div>
+</div>
+ 
+<!-- 右侧文件夹列表 -->
+<aside class="w-full lg:w-72 p-6 lg:p-4 flex flex-col gap-4">
+<h2 class="text-lg font-bold mb-2 flex items-center gap-2">
+<i class="fa-solid fa-folder-open"></i> 我的文件夹
+</h2>
+<div id="folder-list" class="flex flex-col gap-4 flex-1 overflow-y-auto">
+<!-- 文件夹卡片动态生成 -->
+</div>
+<!-- 右下 新建文件夹按钮 -->
+<button id="btn-add-folder" class="cartoon-btn bg-pink-500 text-white w-14 h-14 self-end flex items-center justify-center text-2xl">
+<i class="fa-solid fa-plus"></i>
+</button>
+</aside>
+</div>
+</main>
+ 
+<!-- ============ 视图2：文件夹详情页 ============ -->
+<main id="view-folder" class="view-container min-h-[calc(100vh-64px)] bg-folder">
+<div class="flex h-full">
+ 
+<!-- 左侧操作按钮 -->
+<aside class="w-20 p-4 flex flex-col gap-4 items-center">
+<button id="btn-back-home" class="cartoon-btn bg-white w-12 h-12 flex items-center justify-center text-xl" title="返回首页">
+<i class="fa-solid fa-arrow-left"></i>
+</button>
+<button id="btn-add-note-folder" class="cartoon-btn bg-pink-500 text-white w-12 h-12 flex items-center justify-center text-lg" title="添加笔记">
+<i class="fa-solid fa-plus"></i>
+</button>
+<button id="btn-delete-folder" class="cartoon-btn bg-red-500 text-white w-12 h-12 flex items-center justify-center text-lg" title="删除文件夹">
+<i class="fa-solid fa-trash-can"></i>
+</button>
+</aside>
+ 
+<!-- 主内容：笔记列表 -->
+<div class="flex-1 p-6 overflow-auto">
+<h2 id="folder-title" class="text-2xl font-bold mb-6"></h2>
+<div id="folder-notes-area" class="flex flex-wrap gap-6 justify-start">
+<!-- 笔记卡片动态生成 -->
+</div>
+</div>
+</div>
+</main>
+ 
+<!-- ============ 视图3：空文件夹 ============ -->
+<main id="view-empty" class="view-container min-h-[calc(100vh-64px)] bg-empty">
+<div class="p-6">
+<button id="btn-back-home-empty" class="cartoon-btn bg-white w-12 h-12 flex items-center justify-center text-xl">
+<i class="fa-solid fa-arrow-left"></i>
+</button>
+</div>
+<div class="flex flex-col items-center justify-center text-center px-6" style="min-height: 60vh;">
+<h2 class="text-6xl font-black text-white drop-shadow-lg mb-4 animate-bounce-in" style="text-shadow: 4px 4px 0 #111;">It's Empty!</h2>
+<p class="text-white/90 text-lg mb-2">There's absolutely nothing in this folder right now.</p>
+<p class="text-white/80 mb-10">It's lonely in here. Let's add some notes!</p>
+<button id="btn-create-note-empty" class="cartoon-btn bg-pink-500 text-white px-10 py-5 text-2xl font-bold">
+<i class="fa-solid fa-plus mr-3"></i>Create Note
+</button>
+</div>
+</main>
+ 
+<!-- ============ 标签输入弹窗 ============ -->
+<div id="tag-modal" class="fixed inset-0 bg-black/40 hidden items-center justify-center z-50">
+<div class="bg-white cartoon-border p-6 w-80">
+<h3 class="text-lg font-bold mb-4">添加标签</h3>
+<input id="tag-input" type="text" placeholder="输入标签名..." class="w-full border-2 border-black rounded-lg px-3 py-2 mb-4 focus:outline-none focus:ring-2 focus:ring-pink-400">
+<div class="flex gap-3 justify-end">
+<button id="tag-cancel" class="cartoon-btn bg-gray-200 px-4 py-2">取消</button>
+<button id="tag-confirm" class="cartoon-btn bg-pink-500 text-white px-4 py-2">添加</button>
+</div>
+</div>
+</div>
+ 
+<!-- ============ 文件夹重命名弹窗 ============ -->
+<div id="folder-modal" class="fixed inset-0 bg-black/40 hidden items-center justify-center z-50">
+<div class="bg-white cartoon-border p-6 w-80">
+<h3 class="text-lg font-bold mb-4">文件夹重命名</h3>
+<input id="folder-name-input" type="text" placeholder="文件夹名称..." class="w-full border-2 border-black rounded-lg px-3 py-2 mb-4 focus:outline-none focus:ring-2 focus:ring-pink-400">
+<div class="flex gap-3 justify-end">
+<button id="folder-cancel" class="cartoon-btn bg-gray-200 px-4 py-2">取消</button>
+<button id="folder-confirm" class="cartoon-btn bg-pink-500 text-white px-4 py-2">确定</button>
+</div>
+</div>
+</div>
+ 
+<script>
+/* ============================================================
+数据模型 - 全部在内存中，刷新即清空
+============================================================ */
+const state = {
+notes: [],        // {id, title, content, tags, color, folderId}
+folders: [],      // {id, name, color}
+currentView: 'home',  // home | folder | empty
+currentFolderId: null,
+tagColorIndex: 0,
+noteColorIndex: 0,
+folderColorIndex: 0,
+pendingTagNoteId: null,
+pendingFolderActionId: null,
+pendingFolderIsNew: false,
+};
+ 
+// 便签颜色轮换池
+const NOTE_COLORS = ['note-pink', 'note-yellow', 'note-coral', 'note-orange', 'note-cyan', 'note-lime', 'note-purple', 'note-blue'];
+// 标签颜色轮换池
+const TAG_COLORS = ['tag-green', 'tag-pink', 'tag-yellow', 'tag-purple', 'tag-blue', 'tag-orange'];
+// 文件夹配色（新建时自动轮换使用）
+const FOLDER_COLORS = [
+'#FFD1DC', '#E1BEE7', '#C5E1A5', '#FFCCBC',
+'#80DEEA', '#FFF59D', '#CE93D8', '#FFCC80'
+];
+ 
+// 新建文件夹时的默认名称池
+const FOLDER_DEFAULT_NAMES = ['New Folder', 'Untitled', 'My Folder', 'Collection', 'Notes'];
+ 
+// 生成唯一 ID
+function uid() {
+return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+}
+ 
+/* ============================================================
+初始化：创建默认数据
+============================================================ */
+function initDemoData() {
+// 默认文件夹
+state.folders = [
+{ id: uid(), name: 'Archive',  color: '#FFD1DC' },
+{ id: uid(), name: 'Personal', color: '#E1BEE7' },
+{ id: uid(), name: 'Work',     color: '#C5E1A5' },
+{ id: uid(), name: 'Ideas',    color: '#FFCCBC' },
+];
+state.folderColorIndex = state.folders.length;
+ 
+// 默认笔记
+state.notes = [
+{
+id: uid(),
+title: 'Ideas',
+content: '',
+tags: ['Ideas', 'Music learning'],
+color: 'note-pink',
+folderId: null,
+},
+{
+id: uid(),
+title: 'Writing skills',
+content: 'Text here.....',
+tags: ['Culture', 'Writing'],
+color: 'note-yellow',
+folderId: null,
+},
+{
+id: uid(),
+title: 'How to be health',
+content: 'Text here......',
+tags: ['planning', 'healthy', 'learn'],
+color: 'note-coral',
+folderId: null,
+},
+{
+id: uid(),
+title: 'UI Inspiration',
+content: 'Text here......',
+tags: ['Arts', 'Design'],
+color: 'note-orange',
+folderId: null,
+},
+{
+id: uid(),
+title: 'History of China',
+content: '',
+tags: [],
+color: 'note-cyan',
+folderId: null,
+},
+{
+id: uid(),
+title: 'Random Thought',
+content: '"What if we gamified the tagging system?"',
+tags: [],
+color: 'note-lime',
+folderId: null,
+},
+];
+}
+ 
+/* ============================================================
+视图切换
+============================================================ */
+function switchView(view, folderId = null) {
+state.currentView = view;
+state.currentFolderId = folderId;
+ 
+document.getElementById('view-home').classList.remove('active');
+document.getElementById('view-folder').classList.remove('active');
+document.getElementById('view-empty').classList.remove('active');
+ 
+if (view === 'home') {
+document.getElementById('view-home').classList.add('active');
+renderHomeView();
+} else if (view === 'folder') {
+document.getElementById('view-folder').classList.add('active');
+renderFolderView();
+} else if (view === 'empty') {
+document.getElementById('view-empty').classList.add('active');
+renderEmptyView();
+}
+}
+ 
+/* ============================================================
+视图1：首页渲染
+============================================================ */
+function renderHomeView() {
+// 渲染所有未归档的笔记
+const notesArea = document.getElementById('home-notes-area');
+notesArea.innerHTML = '';
+ 
+const unfiledNotes = state.notes.filter(n => n.folderId === null);
+if (unfiledNotes.length === 0) {
+notesArea.innerHTML = `
+<div class="text-center py-20 text-gray-500">
+<i class="fa-regular fa-note-sticky text-6xl mb-4"></i>
+<p class="text-lg">还没有笔记，点击左上角按钮创建吧！</p>
+</div>
+`;
+} else {
+unfiledNotes.forEach(note => {
+notesArea.appendChild(createNoteCard(note, true));
+});
+}
+ 
+// 渲染文件夹列表
+renderFolderList();
+}
+ 
+/* ============================================================
+渲染右侧文件夹列表
+============================================================ */
+function renderFolderList() {
+const list = document.getElementById('folder-list');
+list.innerHTML = '';
+ 
+state.folders.forEach(folder => {
+const folderEl = document.createElement('div');
+folderEl.className = 'folder-card cartoon-border p-4 cursor-pointer flex flex-col items-center gap-2';
+folderEl.style.background = folder.color;
+folderEl.dataset.folderId = folder.id;
+ 
+folderEl.innerHTML = `
+<i class="fa-solid fa-folder text-3xl" style="color:#5D4037;"></i>
+<span class="font-bold text-sm text-center break-all">${escapeHtml(folder.name)}</span>
+<span class="text-xs text-gray-600">${getFolderNoteCount(folder.id)} 条笔记</span>
+`;
+ 
+// 点击打开文件夹
+folderEl.addEventListener('click', () => openFolder(folder.id));
+ 
+// 拖拽目标：接收笔记
+folderEl.addEventListener('dragover', e => {
+e.preventDefault();
+folderEl.classList.add('drag-over');
+});
+folderEl.addEventListener('dragleave', () => {
+folderEl.classList.remove('drag-over');
+});
+folderEl.addEventListener('drop', e => {
+e.preventDefault();
+folderEl.classList.remove('drag-over');
+const noteId = e.dataTransfer.getData('text/plain');
+if (noteId) moveNoteToFolder(noteId, folder.id);
+});
+ 
+// 双击重命名
+folderEl.addEventListener('dblclick', e => {
+e.stopPropagation();
+renameFolder(folder.id);
+});
+ 
+list.appendChild(folderEl);
+});
+}
+ 
+/* ============================================================
+创建笔记卡片 DOM
+============================================================ */
+function createNoteCard(note, draggable = true) {
+const card = document.createElement('div');
+card.className = `note-card ${note.color} cartoon-border p-4 flex flex-col animate-slide-up`;
+card.style.minWidth = '240px';
+card.style.maxWidth = '320px';
+card.style.minHeight = '200px';
+card.dataset.noteId = note.id;
+ 
+if (draggable) {
+card.setAttribute('draggable', 'true');
+}
+ 
+// 标签区
+const tagsContainer = document.createElement('div');
+tagsContainer.className = 'flex flex-wrap gap-1 mb-2 min-h-[28px]';
+ 
+note.tags.forEach(tag => {
+const tagEl = createTagChip(tag, note.id);
+tagsContainer.appendChild(tagEl);
+});
+ 
+// "Add tag..." 按钮
+const addTagBtn = document.createElement('button');
+addTagBtn.className = 'tag-chip bg-white/80 hover:bg-white text-gray-700';
+addTagBtn.innerHTML = '<i class="fa-solid fa-plus text-xs"></i> Add tag...';
+addTagBtn.addEventListener('click', (e) => {
+e.stopPropagation();
+openTagModal(note.id);
+});
+tagsContainer.appendChild(addTagBtn);
+ 
+// 标题区域
+const titleArea = document.createElement('div');
+titleArea.className = 'flex items-center justify-between mb-2';
+const titleEl = document.createElement('div');
+titleEl.className = 'font-bold text-lg editable cursor-text';
+titleEl.contentEditable = 'true';
+titleEl.dataset.placeholder = 'TITLE';
+titleEl.textContent = note.title || '';
+titleEl.addEventListener('input', () => {
+note.title = titleEl.textContent.trim();
+});
+titleEl.addEventListener('focus', () => {
+if (titleEl.textContent === 'TITLE') titleEl.textContent = '';
+});
+ 
+const dragHandle = document.createElement('div');
+dragHandle.className = 'drag-handle';
+dragHandle.innerHTML = '<i class="fa-solid fa-grip"></i>';
+dragHandle.title = '拖拽笔记';
+dragHandle.addEventListener('mousedown', () => {
+card.setAttribute('draggable', 'true');
+});
+ 
+titleArea.appendChild(titleEl);
+titleArea.appendChild(dragHandle);
+ 
+// 内容区
+const contentEl = document.createElement('div');
+contentEl.className = 'editable flex-1 cursor-text';
+contentEl.contentEditable = 'true';
+contentEl.dataset.placeholder = 'Start writing your thoughts here...';
+contentEl.textContent = note.content || '';
+contentEl.addEventListener('input', () => {
+note.content = contentEl.textContent;
+});
+ 
+// 右下角删除按钮
+const deleteBtn = document.createElement('button');
+deleteBtn.className = 'absolute bottom-2 right-2 w-8 h-8 bg-red-500 text-white rounded-full border-2 border-black flex items-center justify-center hover:bg-red-600 transition';
+deleteBtn.style.boxShadow = '2px 2px 0 #111';
+deleteBtn.innerHTML = '<i class="fa-solid fa-trash-can text-xs"></i>';
+deleteBtn.title = '删除笔记';
+deleteBtn.addEventListener('click', (e) => {
+e.stopPropagation();
+deleteNote(note.id);
+});
+ 
+// 组装卡片
+card.appendChild(tagsContainer);
+card.appendChild(titleArea);
+card.appendChild(contentEl);
+card.appendChild(deleteBtn);
+ 
+// 拖拽事件
+if (draggable) {
+card.addEventListener('dragstart', (e) => {
+card.classList.add('dragging');
+e.dataTransfer.setData('text/plain', note.id);
+e.dataTransfer.effectAllowed = 'move';
+// 自定义拖拽图像
+try { e.dataTransfer.setDragImage(card, card.offsetWidth / 2, card.offsetHeight / 2); } catch (_) {}
+});
+card.addEventListener('dragend', () => {
+card.classList.remove('dragging');
+card.setAttribute('draggable', 'true');
+});
+}
+ 
+return card;
+}
+ 
+/* ============================================================
+标签芯片
+============================================================ */
+function createTagChip(tagText, noteId) {
+const tag = document.createElement('span');
+const colorClass = TAG_COLORS[state.tagColorIndex % TAG_COLORS.length];
+state.tagColorIndex++;
+tag.className = `tag-chip ${colorClass}`;
+tag.textContent = tagText;
+ 
+const removeIcon = document.createElement('span');
+removeIcon.className = 'remove-tag';
+removeIcon.innerHTML = '✕';
+removeIcon.title = '移除标签';
+removeIcon.addEventListener('click', (e) => {
+e.stopPropagation();
+const note = state.notes.find(n => n.id === noteId);
+if (note) {
+note.tags = note.tags.filter(t => t !== tagText);
+// 重新渲染当前视图
+if (state.currentView === 'home') renderHomeView();
+else if (state.currentView === 'folder') renderFolderView();
+}
+});
+tag.appendChild(removeIcon);
+ 
+return tag;
+}
+ 
+/* ============================================================
+视图2：文件夹详情页渲染
+============================================================ */
+function renderFolderView() {
+const folderId = state.currentFolderId;
+const folder = state.folders.find(f => f.id === folderId);
+if (!folder) {
+switchView('home');
+return;
+}
+ 
+// 标题
+document.getElementById('folder-title').textContent = folder.name;
+ 
+// 检查是否有笔记
+const folderNotes = state.notes.filter(n => n.folderId === folderId);
+if (folderNotes.length === 0) {
+switchView('empty', folderId);
+return;
+}
+ 
+const area = document.getElementById('folder-notes-area');
+area.innerHTML = '';
+folderNotes.forEach(note => {
+area.appendChild(createNoteCard(note, true));
+});
+}
+ 
+/* ============================================================
+视图3：空文件夹渲染
+============================================================ */
+function renderEmptyView() {
+// 文案已写在 HTML 中，这里无需额外操作
+}
+ 
+/* ============================================================
+业务逻辑：笔记操作
+============================================================ */
+function addNote(folderId = null) {
+const colorClass = NOTE_COLORS[state.noteColorIndex % NOTE_COLORS.length];
+state.noteColorIndex++;
+const newNote = {
+id: uid(),
+title: '',
+content: '',
+tags: [],
+color: colorClass,
+folderId: folderId,
+};
+state.notes.push(newNote);
+ 
+if (folderId === null) {
+// 首页：追加到笔记区
+renderHomeView();
+// 自动聚焦标题
+setTimeout(() => {
+const card = document.querySelector(`[data-note-id="${newNote.id}"]`);
+if (card) {
+const titleEl = card.querySelector('.editable');
+if (titleEl) titleEl.focus();
+}
+}, 50);
+} else {
+// 文件夹内
+switchView('folder', folderId);
+setTimeout(() => {
+const card = document.querySelector(`[data-note-id="${newNote.id}"]`);
+if (card) {
+const titleEl = card.querySelector('.editable');
+if (titleEl) titleEl.focus();
+}
+}, 50);
+}
+}
+ 
+function deleteNote(noteId) {
+const note = state.notes.find(n => n.id === noteId);
+if (!note) return;
+if (!confirm('确定删除这条笔记吗？')) return;
+ 
+state.notes = state.notes.filter(n => n.id !== noteId);
+ 
+if (state.currentView === 'home') {
+// 首页：如果笔记全删完，仍显示首页
+renderHomeView();
+renderFolderList();
+} else if (state.currentView === 'folder') {
+// 文件夹：删除后检查是否为空
+const folderId = state.currentFolderId;
+const remaining = state.notes.filter(n => n.folderId === folderId);
+if (remaining.length === 0) {
+switchView('empty', folderId);
+} else {
+renderFolderView();
+}
+renderFolderList();
+}
+}
+ 
+function moveNoteToFolder(noteId, folderId) {
+const note = state.notes.find(n => n.id === noteId);
+const folder = state.folders.find(f => f.id === folderId);
+if (!note || !folder) return;
+ 
+if (note.folderId === folderId) return;
+ 
+note.folderId = folderId;
+ 
+// 按当前视图刷新
+if (state.currentView === 'home') {
+renderHomeView();
+} else if (state.currentView === 'folder') {
+// 如果拖入的文件夹不是当前打开的，切换视图
+if (state.currentFolderId !== folderId) {
+openFolder(folderId);
+} else {
+renderFolderView();
+}
+}
+renderFolderList();
+}
+ 
+/* ============================================================
+业务逻辑：文件夹操作
+============================================================ */
+function addFolder() {
+const colorIndex = state.folderColorIndex % FOLDER_COLORS.length;
+const nameIndex = state.folders.length % FOLDER_DEFAULT_NAMES.length;
+const newFolder = {
+id: uid(),
+name: FOLDER_DEFAULT_NAMES[nameIndex],
+color: FOLDER_COLORS[colorIndex],
+};
+state.folders.push(newFolder);
+state.folderColorIndex++;
+ 
+// 打开命名弹窗，区分"新建"与"重命名"
+openFolderModal(newFolder.id, true);
+}
+ 
+function deleteFolder(folderId) {
+const folder = state.folders.find(f => f.id === folderId);
+if (!folder) return;
+ 
+const noteCount = state.notes.filter(n => n.folderId === folderId).length;
+const msg = noteCount > 0
+? `确定删除文件夹"${folder.name}"吗？其中包含 ${noteCount} 条笔记，一并删除！`
+: `确定删除文件夹"${folder.name}"吗？`;
+ 
+if (!confirm(msg)) return;
+ 
+state.notes = state.notes.filter(n => n.folderId !== folderId);
+state.folders = state.folders.filter(f => f.id !== folderId);
+ 
+switchView('home');
+}
+ 
+function openFolder(folderId) {
+const folder = state.folders.find(f => f.id === folderId);
+if (!folder) return;
+ 
+const hasNotes = state.notes.some(n => n.folderId === folderId);
+if (hasNotes) {
+switchView('folder', folderId);
+} else {
+switchView('empty', folderId);
+}
+}
+ 
+function renameFolder(folderId) {
+openFolderModal(folderId, false);
+}
+ 
+function openFolderModal(folderId, isNew) {
+const folder = state.folders.find(f => f.id === folderId);
+if (!folder) return;
+ 
+state.pendingFolderActionId = folderId;
+state.pendingFolderIsNew = isNew;
+ 
+// 根据新建/重命名切换弹窗文案
+const modalTitle = document.querySelector('#folder-modal h3');
+const confirmBtn = document.getElementById('folder-confirm');
+modalTitle.textContent = isNew ? '新建文件夹' : '重命名文件夹';
+confirmBtn.textContent = isNew ? '创建' : '保存';
+ 
+document.getElementById('folder-name-input').value = folder.name;
+document.getElementById('folder-modal').classList.remove('hidden');
+document.getElementById('folder-modal').classList.add('flex');
+setTimeout(() => {
+const input = document.getElementById('folder-name-input');
+input.focus();
+input.select();
+}, 50);
+}
+ 
+/* ============================================================
+标签弹窗
+============================================================ */
+function openTagModal(noteId) {
+state.pendingTagNoteId = noteId;
+document.getElementById('tag-input').value = '';
+document.getElementById('tag-modal').classList.remove('hidden');
+document.getElementById('tag-modal').classList.add('flex');
+setTimeout(() => document.getElementById('tag-input').focus(), 50);
+}
+ 
+function closeTagModal() {
+document.getElementById('tag-modal').classList.add('hidden');
+document.getElementById('tag-modal').classList.remove('flex');
+state.pendingTagNoteId = null;
+}
+ 
+function confirmTagModal() {
+const input = document.getElementById('tag-input');
+const tagText = input.value.trim();
+if (!tagText) { closeTagModal(); return; }
+ 
+const note = state.notes.find(n => n.id === state.pendingTagNoteId);
+if (note && !note.tags.includes(tagText)) {
+note.tags.push(tagText);
+}
+closeTagModal();
+ 
+if (state.currentView === 'home') renderHomeView();
+else if (state.currentView === 'folder') renderFolderView();
+}
+ 
+/* ============================================================
+文件夹弹窗
+============================================================ */
+function closeFolderModal() {
+// 如果是新建状态下取消，则删除刚创建的空文件夹
+if (state.pendingFolderIsNew && state.pendingFolderActionId) {
+state.folders = state.folders.filter(f => f.id !== state.pendingFolderActionId);
+renderFolderList();
+}
+document.getElementById('folder-modal').classList.add('hidden');
+document.getElementById('folder-modal').classList.remove('flex');
+state.pendingFolderActionId = null;
+state.pendingFolderIsNew = false;
+}
+ 
+function confirmFolderModal() {
+const input = document.getElementById('folder-name-input');
+const newName = input.value.trim();
+if (!newName) { closeFolderModal(); return; }
+ 
+const folder = state.folders.find(f => f.id === state.pendingFolderActionId);
+if (folder) {
+folder.name = newName;
+}
+document.getElementById('folder-modal').classList.add('hidden');
+document.getElementById('folder-modal').classList.remove('flex');
+state.pendingFolderActionId = null;
+state.pendingFolderIsNew = false;
+ 
+if (state.currentView === 'folder' && state.currentFolderId === folder?.id) {
+renderFolderView();
+}
+renderFolderList();
+}
+ 
+/* ============================================================
+工具函数
+============================================================ */
+function escapeHtml(str) {
+const div = document.createElement('div');
+div.textContent = str;
+return div.innerHTML;
+}
+ 
+function getFolderNoteCount(folderId) {
+return state.notes.filter(n => n.folderId === folderId).length;
+}
+ 
+/* ============================================================
+事件绑定
+============================================================ */
+document.addEventListener('DOMContentLoaded', () => {
+// 初始化演示数据
+initDemoData();
+renderHomeView();
+ 
+// 首页按钮
+document.getElementById('btn-add-note-home').addEventListener('click', () => addNote(null));
+document.getElementById('btn-add-folder').addEventListener('click', addFolder);
+ 
+// 文件夹视图按钮
+document.getElementById('btn-back-home').addEventListener('click', () => switchView('home'));
+document.getElementById('btn-add-note-folder').addEventListener('click', () => addNote(state.currentFolderId));
+document.getElementById('btn-delete-folder').addEventListener('click', () => {
+if (state.currentFolderId) deleteFolder(state.currentFolderId);
+});
+ 
+// 空文件夹视图按钮
+document.getElementById('btn-back-home-empty').addEventListener('click', () => switchView('home'));
+document.getElementById('btn-create-note-empty').addEventListener('click', () => {
+if (state.currentFolderId) addNote(state.currentFolderId);
+});
+ 
+// 标签弹窗
+document.getElementById('tag-cancel').addEventListener('click', closeTagModal);
+document.getElementById('tag-confirm').addEventListener('click', confirmTagModal);
+document.getElementById('tag-input').addEventListener('keydown', e => {
+if (e.key === 'Enter') confirmTagModal();
+if (e.key === 'Escape') closeTagModal();
+});
+document.getElementById('tag-modal').addEventListener('click', e => {
+if (e.target.id === 'tag-modal') closeTagModal();
+});
+ 
+// 文件夹弹窗
+document.getElementById('folder-cancel').addEventListener('click', closeFolderModal);
+document.getElementById('folder-confirm').addEventListener('click', confirmFolderModal);
+document.getElementById('folder-name-input').addEventListener('keydown', e => {
+if (e.key === 'Enter') confirmFolderModal();
+if (e.key === 'Escape') closeFolderModal();
+});
+document.getElementById('folder-modal').addEventListener('click', e => {
+if (e.target.id === 'folder-modal') closeFolderModal();
+});
+});
+</script>
+</body>
+</html>
